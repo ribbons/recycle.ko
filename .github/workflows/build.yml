@@ -65,7 +65,7 @@ jobs:
         run: sudo apt-get install bats
 
       - name: Build
-        run: KCFLAGS='-DUBUNTU_AZURE_KERNEL' make
+        run: make
 
       - name: Bats tests
         run: ./test.bats
