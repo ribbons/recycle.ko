@@ -44,9 +44,37 @@ jobs:
           kernelname=$(ls -1 /lib/modules/ | tail -n 1)
           KCFLAGS=-fanalyzer make MODLIB=/lib/modules/$kernelname
 
+  cache:
+    name: Cache large tree source
+    needs: build
+    runs-on: ubuntu-slim
+
+    steps:
+      - name: Cached source
+        id: cache
+        uses: actions/cache@v6
+        with:
+          key: large-tree
+          path: large-tree.tar
+          lookup-only: true
+
+      - name: Fetch tree source
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in {1..10}; do
+            gh api repos/torvalds/linux/tarball/master > \
+              large-tree.tar.gz && ret=0 && break || ret=$?
+            sleep $((2 ** $i))
+          done
+
+          [ $ret -ne 0 ] && exit $ret
+          gunzip large-tree.tar.gz
+
   test:
     name: Test
-    needs: build
+    needs: cache
     strategy:
       fail-fast: false
       matrix:
@@ -70,7 +98,12 @@ jobs:
       - name: Bats tests
         run: ./test.bats
 
+      - name: Large tree source
+        id: cache-primes-restore
+        uses: actions/cache/restore@v6
+        with:
+          key: large-tree
+          path: large-tree.tar
+
       - name: Large tree test
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: ./large-tree-test
